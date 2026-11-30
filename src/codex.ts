@@ -140,6 +140,17 @@ export class Codex extends Agent {
       await this.rpc.request('turn/start', { threadId: thread, input, ...overrides });
     }
   }
+  async refreshBrowser(thread: string, cwd: string): Promise<string> {
+    if (!this.rpc.browserBridgeConfigured()) return 'Browser recovery requires agent.command to use the installed codex-browser wrapper.';
+    // Recycle only an idle backend, never the Slack daemon or a running turn.
+    // The wrapper rediscovers the desktop and registers the saved session on resume.
+    if (this.active.size || !this.rpc.recycle()) return 'Browser attachment was not changed because Codex is busy. Wait for all turns to finish, then retry !browser.';
+    await this.resume(thread, cwd);
+    if (this.active.size) return 'The saved session has an active turn. Browser authorization was not checked; no task was replayed.';
+    await this.rpc.checkBrowserAttachment(thread);
+    this.scheduleRecycle();
+    return 'Desktop browser attachment authorized for this session. Ask Codex to check browser inventory before continuing. No task was replayed.';
+  }
   async interrupt(thread: string): Promise<boolean> {
     await this.resume(thread);
     const turnId = this.active.get(thread);

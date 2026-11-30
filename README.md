@@ -105,11 +105,30 @@ Write a new message in a configured channel to start work. Reply in that message
 | Any thread reply | Resume the bound session, or steer the current turn |
 | `!status` | Show the session ID, directory, status, and latest final answer |
 | `!stop` | Interrupt the active turn |
+| `!browser` | Refresh an idle Codex session's existing desktop browser attachment |
 | `!help` | Show commands |
 | `!threads` | List saved Codex threads whose working directory exactly matches this channel's project |
 | `!thread UUID` | Connect this unbound Slack conversation to that saved Codex thread |
 
 Send `!threads` as a new top-level message to get a project-scoped picker with a **Connect** button for each available thread. The picker and its buttons live in that Slack conversation; choices expire after 24 hours and survive daemon restarts. You can also reply with `!thread UUID` or send it as a new top-level message. Connecting is allowed only while that Slack conversation has no Codex session, the saved thread's working directory exactly matches the channel's project, and the Codex thread is not already connected elsewhere. Thread discovery includes interactive CLI, VS Code, exec, app-server, and legacy/unknown sessions, but excludes internal sub-agent threads.
+
+### Desktop browser attachment recovery
+
+When Codex uses the separately installed `codex-browser` wrapper (`agent.command`
+points to `codex-browser` or `codex-browser.mjs`), send `!browser` in an existing
+Slack thread to recover a missing or expired desktop attachment. The command
+recycles only an idle Codex app-server, resumes the saved session through the
+wrapper so it rediscovers the desktop and renews registration, then runs the
+wrapper's signed `doctor SESSION_UUID` authorization check. It never restarts the
+Slack daemon, starts a model turn, or replays the previous task. All turns on that
+app-server must be idle; pending protocol requests also prevent recycling.
+
+The desktop, browser extension and existing registration policy must already be
+configured. Recovery does not install a patch, enable registration, change account
+checks or bypass browser approval policy. Authorization is a preflight: ask Codex
+to enumerate browsers before continuing. Unsupported drivers/configurations and
+authorization failures are reported without retrying or exposing diagnostic output.
+Registration can expire again or be invalidated by a desktop/account change.
 
 ### Attachments
 

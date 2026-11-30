@@ -1,4 +1,6 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { spawn, execFile, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import path from 'node:path';
+import { promisify } from 'node:util';
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { record } from './config.ts';
@@ -20,6 +22,19 @@ export class Rpc extends EventEmitter {
   private epoch = randomUUID();
   constructor(private command: string, private args = ['app-server'], private timeoutMs = 30_000,
     private env: NodeJS.ProcessEnv = process.env) { super(); }
+
+  browserBridgeConfigured(): boolean {
+    return ['codex-browser', 'codex-browser.mjs'].includes(path.basename(this.command));
+  }
+  async checkBrowserAttachment(thread: string): Promise<void> {
+    if (!this.browserBridgeConfigured() || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(thread)) {
+      throw new Error('Desktop browser wrapper is not configured or session is invalid');
+    }
+    // Read-only signed authorization check. Never expose host identities or stderr.
+    try {
+      await promisify(execFile)(this.command, ['doctor', thread], { env: this.env, timeout: 30_000, maxBuffer: 64 * 1024 });
+    } catch { throw new AgentError('Desktop browser authorization could not be verified.'); }
+  }
 
   start(): Promise<void> {
     if (this.starting) return this.starting;

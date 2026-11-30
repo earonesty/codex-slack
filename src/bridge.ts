@@ -181,7 +181,7 @@ export class Bridge {
       if (message.unsupported) {
         throw new AttachmentError('This attachment was received by an older bridge without file metadata. Resend the message with its attachments.');
       } else if (!message.files?.length && message.text.trim() === '!help') {
-        this.say(binding.key, `Top-level messages start ${this.agent.name} sessions; thread replies continue or steer them. Commands: ${this.agent.capabilities.threadDiscovery ? '!threads lists saved conversations for this channel\'s project; !thread <UUID> connects one; ' : ''}!status, !stop, !help. Use !bind in an unbound channel to choose its directory.`);
+        this.say(binding.key, `Top-level messages start ${this.agent.name} sessions; thread replies continue or steer them. Commands: ${this.agent.capabilities.threadDiscovery ? '!threads lists saved conversations for this channel\'s project; !thread <UUID> connects one; ' : ''}!status, !stop, !browser repairs an idle desktop browser attachment, !help. Use !bind in an unbound channel to choose its directory.`);
       } else if (!message.files?.length && message.text.trim() === '!threads') {
         await this.listThreads(binding);
       } else if (!message.files?.length && /^!thread(?:\s|$)/.test(message.text.trim())) {
@@ -191,6 +191,12 @@ export class Bridge {
         await this.connectThread(binding, thread);
       } else if (!message.files?.length && message.text.trim() === '!status') {
         this.say(binding.key, binding.thread ? await this.agent.status(binding.thread, binding.cwd) : `No ${this.agent.name} session yet. Directory: ${binding.cwd}`);
+      } else if (!message.files?.length && message.text.trim() === '!browser') {
+        if (!binding.thread) this.say(binding.key, `No ${this.agent.name} session yet. Start a conversation before using !browser.`);
+        else {
+          try { this.say(binding.key, await this.agent.refreshBrowser(binding.thread, binding.cwd)); }
+          catch { throw new ThreadCommandError('Browser attachment recovery could not be verified. Check the local desktop and codex-browser doctor for this session. No task was replayed; do not change account or access policies to bypass a denial.'); }
+        }
       } else if (!message.files?.length && message.text.trim() === '!stop') {
         const interrupted = binding.thread && await this.agent.interrupt(binding.thread);
         this.say(binding.key, interrupted ? 'Interruption requested.' : 'No active turn to interrupt.');

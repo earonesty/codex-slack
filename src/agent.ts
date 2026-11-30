@@ -44,6 +44,9 @@ export abstract class Agent extends EventEmitter {
   abstract input(thread: string, cwd: string, text: string, files?: LocalAttachment[], options?: AgentOptions): Promise<void>;
   abstract interrupt(thread: string): Promise<boolean>;
   abstract status(thread: string, cwd?: string): Promise<string>;
+  async refreshBrowser(_thread: string, _cwd: string): Promise<string> {
+    return `${this.name} does not support desktop browser attachment recovery.`;
+  }
 
   // Only drivers advertising interactiveRequests emit request events.
   abstract respond(id: string | number, result: unknown): void;
