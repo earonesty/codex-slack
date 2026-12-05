@@ -12,7 +12,7 @@ No routing model, terminal scraping, private SDK imports, or edits to Codex's se
 
 ## Requirements
 
-- Node **24.14+** (uses built-in SQLite and TypeScript transformation for tests).
+- Node **24.14+** with built-in SQLite. CI runs on Node 24 and 26.
 - Either Codex CLI (protocol baseline **0.154.0**) or Claude Code CLI installed and logged in on this machine.
 - A Slack workspace where you can install a custom app.
 - An always-on machine for the daemon. Linux/systemd is the documented deployment.
@@ -475,6 +475,6 @@ npm test
 npm run build
 ```
 
-Tests use a fake JSON-RPC subprocess and fake Slack delivery; no Slack credentials or paid model calls are needed. For protocol updates, inspect the installed CLI's authoritative types with `codex app-server generate-ts --out /tmp/codex-protocol`. Keep bridge state separate from Codex implementation details.
+`npm test` compiles the source, tests, and fixtures to `.test-build/` before running Node's test runner. Tests use a fake JSON-RPC subprocess and fake Slack delivery; no Slack credentials or paid model calls are needed. For protocol updates, inspect the installed CLI's authoritative types with `codex app-server generate-ts --out /tmp/codex-protocol`. Keep bridge state separate from Codex implementation details.
 
 MIT licensed. Independent project; not affiliated with OpenAI or Slack.
