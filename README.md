@@ -136,7 +136,7 @@ Upload files with a message or send files alone, in either a new conversation or
 
 Existing installations need the **files:read** bot scope: apply the updated `slack-manifest.json` in Slack → App Manifest, reinstall under OAuth & Permissions, and restart the built daemon. Missing access is reported without sending a partial prompt. Messages rejected by an older bridge must be resent.
 
-Downloads are private (0600 files in per-message 0700 directories) under `stateDir/attachments`. They remain available for session follow-ups and restarts. They are not automatically pruned; archive or remove them only when their sessions no longer need them. The bot token is used only to retrieve files from Slack and is never passed to Codex.
+Downloads are private (0600 files in per-message 0700 directories) under `stateDir/attachments`. They remain available for session follow-ups and restarts. They are not automatically pruned; archive or remove them only when their sessions no longer need them.
 
 ## GitHub maintainer feed
 
@@ -379,6 +379,8 @@ Only configured users in the configured workspace/channels can send instructions
 ## Agent behavior
 
 With the default driver, the daemon spawns `codex app-server` and communicates over stdio. After all turns have been idle for a minute, it recycles that process and its helper process group; the next input transparently resumes the saved session through a fresh app-server. This bounds resources left by completed tool calls. The Claude driver starts a streaming `claude -p` subprocess for each live session and resumes its native session ID after a process or daemon restart. Neither driver starts another model to interpret Slack commands.
+
+The bridge excludes `SLACK_BOT_TOKEN` and `SLACK_APP_TOKEN` from the process environment when it starts a Codex app-server or invokes the optional browser wrapper's `doctor` command. Codex's filesystem permissions govern access to files such as `.env`.
 
 Model, reasoning effort, instructions, and memory settings are inherited from the selected agent's effective configuration. Codex scheduled runs explicitly request the configured `scheduledSandbox` and `scheduledApprovalPolicy`; Claude scheduled runs use `bypassPermissions`. This applies to existing and newly saved jobs, including manual `run` occurrences; task authorization and project instructions still apply. Codex applies sandbox and approval settings together on resume and on every new turn. Human follow-ups read the current project/user Codex configuration rather than inheriting the preceding scheduled turn's permissions, including after idle recycling or daemon restart. Steering an active turn preserves that turn's permissions. Ordinary sessions use the driver's normal permission policy. Directory selection provides project context; it is **not a memory-isolation or filesystem-security boundary**.
 

@@ -23,6 +23,15 @@ export class Rpc extends EventEmitter {
   constructor(private command: string, private args = ['app-server'], private timeoutMs = 30_000,
     private env: NodeJS.ProcessEnv = process.env) { super(); }
 
+  private codexEnvironment(): NodeJS.ProcessEnv {
+    const env = { ...this.env };
+    for (const name of Object.keys(env)) {
+      const key = name.toUpperCase();
+      if (key === 'SLACK_BOT_TOKEN' || key === 'SLACK_APP_TOKEN') delete env[name];
+    }
+    return env;
+  }
+
   browserBridgeConfigured(): boolean {
     return ['codex-browser', 'codex-browser.mjs'].includes(path.basename(this.command));
   }
@@ -32,7 +41,7 @@ export class Rpc extends EventEmitter {
     }
     // Read-only signed authorization check. Never expose host identities or stderr.
     try {
-      await promisify(execFile)(this.command, ['doctor', thread], { env: this.env, timeout: 30_000, maxBuffer: 64 * 1024 });
+      await promisify(execFile)(this.command, ['doctor', thread], { env: this.codexEnvironment(), timeout: 30_000, maxBuffer: 64 * 1024 });
     } catch { throw new AgentError('Desktop browser authorization could not be verified.'); }
   }
 
@@ -42,7 +51,7 @@ export class Rpc extends EventEmitter {
     return this.starting;
   }
   private async connect(): Promise<void> {
-    const child = spawn(this.command, this.args, { stdio: 'pipe', env: this.env, detached: detachedProcessGroup });
+    const child = spawn(this.command, this.args, { stdio: 'pipe', env: this.codexEnvironment(), detached: detachedProcessGroup });
     this.child = child;
     this.epoch = randomUUID();
     let buffer = '';

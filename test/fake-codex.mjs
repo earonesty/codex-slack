@@ -30,6 +30,11 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
   if (method === 'initialize') { send({ id, result: { userAgent: 'fake-codex' } }); continue; }
   if (!initialized) { send({ id, error: { code: -32600, message: 'Handshake missing' } }); continue; }
   if (method === 'test/config') { config = params; send({ id, result: {} }); continue; }
+  if (method === 'test/environment') {
+    send({ id, result: { codexHome: process.env.CODEX_HOME,
+      hasBotToken: process.env.SLACK_BOT_TOKEN !== undefined, hasAppToken: process.env.SLACK_APP_TOKEN !== undefined } });
+    continue;
+  }
   if (method === 'config/read') { send({ id, result: { config } }); continue; }
   if (method === 'test/hang') continue;
   if (method === 'test/invalid-json') { process.stdout.write('not json\n'); continue; }
