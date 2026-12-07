@@ -12,7 +12,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "node -e \"require('node:fs').rmSync('.test-build', { recursive: true, force: true })\" && tsc -p tsconfig.test.json && node --enable-source-maps --test .test-build/test/*.test.js",
+    "test": "node scripts/clean-test-build.mjs && tsc -p tsconfig.test.json && node --enable-source-maps --test .test-build/test/*.test.js",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "doctor": "node --env-file-if-exists=.env dist/main.js --check",
     "setup": "node --env-file-if-exists=.env dist/main.js --setup",
