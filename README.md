@@ -475,6 +475,6 @@ npm test
 npm run build
 ```
 
-`npm test` compiles the source, tests, and fixtures to `.test-build/` before running Node's test runner. Tests use a fake JSON-RPC subprocess and fake Slack delivery; no Slack credentials or paid model calls are needed. For protocol updates, inspect the installed CLI's authoritative types with `codex app-server generate-ts --out /tmp/codex-protocol`. Keep bridge state separate from Codex implementation details.
+`npm test` runs the TypeScript tests with Node's test runner and `tsx`. Tests use a fake JSON-RPC subprocess and fake Slack delivery; no Slack credentials or paid model calls are needed. For protocol updates, inspect the installed CLI's authoritative types with `codex app-server generate-ts --out /tmp/codex-protocol`. Keep bridge state separate from Codex implementation details.
 
 MIT licensed. Independent project; not affiliated with OpenAI or Slack.
