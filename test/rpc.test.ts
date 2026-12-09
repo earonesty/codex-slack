@@ -15,6 +15,19 @@ test('RPC reassembles JSON and multibyte Unicode across stdout chunks', async t 
   assert.equal(await rpc.request('test/fragmented', {}), '🦊 fragmented reply');
 });
 
+test('Codex app-server gets its configured home without Slack tokens', async t => {
+  const env = { ...process.env, CODEX_HOME: '/test-codex-home',
+    SLACK_BOT_TOKEN: 'xoxb-test', SLACK_APP_TOKEN: 'xapp-test' };
+  const rpc = new Rpc(process.execPath, [fake], 30_000, env);
+  t.after(() => rpc.close());
+  await rpc.start();
+  assert.deepEqual(await rpc.request('test/environment', {}), {
+    codexHome: env.CODEX_HOME, hasBotToken: false, hasAppToken: false,
+  });
+  assert.equal(env.SLACK_BOT_TOKEN, 'xoxb-test');
+  assert.equal(env.SLACK_APP_TOKEN, 'xapp-test');
+});
+
 for (const [method, error] of [
   ['test/invalid-json', /Invalid JSON/],
   ['test/exit', /disconnected/],

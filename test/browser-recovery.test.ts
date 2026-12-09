@@ -51,16 +51,22 @@ test('plain Codex does not enable or install a browser wrapper', async t => {
   assert.match(await codex.refreshBrowser('saved', tmpdir()), /requires agent.command/);
 });
 
-test('signed doctor checks use the configured wrapper and redact failure output', async t => {
+test('signed doctor checks omit Slack tokens and redact failure output', async t => {
   const dir = mkdtempSync(path.join(tmpdir(), 'slack-browser-doctor-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const wrapper = path.join(dir, 'codex-browser.mjs');
   const id = '01a156bb-9c46-7121-9d51-0779ee29c7ad';
-  writeFileSync(wrapper, `#!${process.execPath}\nif (process.argv[2] !== 'doctor' || process.argv[3] !== '${id}') process.exit(4);\nconsole.error('private host context must not escape');\nprocess.exit(process.env.TEST_DOCTOR_DENY === '1' ? 1 : 0);\n`, { mode: 0o700 });
-  const rpc = new Rpc(wrapper);
+  writeFileSync(wrapper, `#!${process.execPath}
+if (process.argv[2] !== 'doctor' || process.argv[3] !== '${id}') process.exit(4);
+if (process.env.SLACK_BOT_TOKEN !== undefined || process.env.SLACK_APP_TOKEN !== undefined) process.exit(5);
+console.error('private host context must not escape');
+process.exit(process.env.TEST_DOCTOR_DENY === '1' ? 1 : 0);
+`, { mode: 0o700 });
+  const env = { ...process.env, SLACK_BOT_TOKEN: 'xoxb-test', SLACK_APP_TOKEN: 'xapp-test', TEST_DOCTOR_DENY: '0' };
+  const rpc = new Rpc(wrapper, ['app-server'], 30_000, env);
   await rpc.checkBrowserAttachment(id);
   await assert.rejects(rpc.checkBrowserAttachment('--help'), /invalid/);
-  const denied = new Rpc(wrapper, ['app-server'], 30_000, { ...process.env, TEST_DOCTOR_DENY: '1' });
+  const denied = new Rpc(wrapper, ['app-server'], 30_000, { ...env, TEST_DOCTOR_DENY: '1' });
   await assert.rejects(denied.checkBrowserAttachment(id), error => {
     assert.equal((error as Error).message, 'Desktop browser authorization could not be verified.'); return true;
   });
