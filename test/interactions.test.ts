@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../src/store.ts';
 import { Rpc } from '../src/rpc.ts';
+import { Codex } from '../src/codex.ts';
 import { Interactions } from '../src/interactions.ts';
 
 class FakeRpc extends Rpc {
@@ -15,7 +16,7 @@ function setup() {
   const store = new Store(':memory:'); const rpc = new FakeRpc();
   store.ingest({ id: '1', user: 'U123', key: 'T123:C123:1.1', channel: 'C123', root: '1.1', cwd: '/project', thread: null, text: '', unsupported: false });
   store.bind('T123:C123:1.1', 'thread-1');
-  const ui = new Interactions(rpc, store);
+  const ui = new Interactions(new Codex(rpc), store);
   return { store, rpc, ui };
 }
 function token(store: Store): string {
