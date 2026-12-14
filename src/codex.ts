@@ -1,8 +1,8 @@
 import type { LocalAttachment } from './attachments.ts';
-import { Agent, type AgentThread, type CodexPermissions } from './agent.ts';
+import { Agent, type AgentThread, type CodexPermissions, type GoalCommand } from './agent.ts';
 import { record } from './config.ts';
 import type { AgentOptions } from './config.ts';
-import { Rpc } from './rpc.ts';
+import { Rpc, RpcError } from './rpc.ts';
 
 export type CodexThread = AgentThread;
 
@@ -139,6 +139,33 @@ export class Codex extends Agent {
       const { sandbox: _sandbox, ...overrides } = permissions;
       await this.rpc.request('turn/start', { threadId: thread, input, ...overrides });
     }
+  }
+  async goal(thread: string, cwd: string, command: GoalCommand): Promise<string> {
+    await this.rpc.start();
+    let response: unknown;
+    try { response = await this.rpc.request('thread/goal/get', { threadId: thread }); }
+    catch (error) {
+      if (error instanceof RpcError && error.code === -32601) {
+        return 'This Codex app-server version does not expose thread goals.';
+      }
+      throw error;
+    }
+    const saved = record(response).goal;
+    if (saved === null) return 'This Codex session has no goal.';
+    const goal = record(saved);
+    if (goal.threadId !== thread || typeof goal.status !== 'string') throw new Error('Codex returned an invalid goal');
+    if (command === 'status') return `Codex goal status: ${goal.status}.`;
+    if (goal.status !== 'active' && goal.status !== 'paused' && goal.status !== 'blocked') {
+      return `Codex goal status: ${goal.status}. Resume requires a paused or blocked goal.`;
+    }
+    // Load and subscribe before activating so automatic turns reach the bound Slack thread.
+    await this.resume(thread, cwd);
+    if (goal.status === 'active') return 'The Codex goal is already active.';
+    const updated = record(record(await this.rpc.request('thread/goal/set', {
+      threadId: thread, status: 'active', origin: 'user',
+    })).goal);
+    if (updated.threadId !== thread || updated.status !== 'active') throw new Error('Codex did not confirm goal activation');
+    return 'Codex goal resumed. Status: active.';
   }
   async refreshBrowser(thread: string, cwd: string): Promise<string> {
     if (!this.rpc.browserBridgeConfigured()) return 'Browser recovery requires agent.command to use the installed codex-browser wrapper.';

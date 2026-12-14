@@ -20,6 +20,8 @@ export type AgentCapabilities = {
 
 export class AgentError extends Error {}
 
+export type GoalCommand = 'status' | 'resume';
+
 export type CodexPermissions = {
   sandbox?: 'read-only' | 'workspace-write' | 'danger-full-access';
   approvalPolicy?: 'on-request' | 'never' | 'untrusted';
@@ -44,6 +46,9 @@ export abstract class Agent extends EventEmitter {
   abstract input(thread: string, cwd: string, text: string, files?: LocalAttachment[], options?: AgentOptions): Promise<void>;
   abstract interrupt(thread: string): Promise<boolean>;
   abstract status(thread: string, cwd?: string): Promise<string>;
+  async goal(_thread: string, _cwd: string, _command: GoalCommand): Promise<string> {
+    return `${this.name} does not support goals through this bridge.`;
+  }
   async refreshBrowser(_thread: string, _cwd: string): Promise<string> {
     return `${this.name} does not support desktop browser attachment recovery.`;
   }

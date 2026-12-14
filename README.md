@@ -105,12 +105,21 @@ Write a new message in a configured channel to start work. Reply in that message
 | Any thread reply | Resume the bound session, or steer the current turn |
 | `!status` | Show the session ID, directory, status, and latest final answer |
 | `!stop` | Interrupt the active turn |
+| `!goal` | Show the bound Codex thread’s goal status |
+| `!goal resume` | Reactivate a paused or blocked goal in the bound Codex thread |
 | `!browser` | Refresh an idle Codex session's existing desktop browser attachment |
 | `!help` | Show commands |
 | `!threads` | List saved Codex threads whose working directory exactly matches this channel's project |
 | `!thread UUID` | Connect this unbound Slack conversation to that saved Codex thread |
 
 Send `!threads` as a new top-level message to get a project-scoped picker with a **Connect** button for each available thread. The picker and its buttons live in that Slack conversation; choices expire after 24 hours and survive daemon restarts. You can also reply with `!thread UUID` or send it as a new top-level message. Connecting is allowed only while that Slack conversation has no Codex session, the saved thread's working directory exactly matches the channel's project, and the Codex thread is not already connected elsewhere. Thread discovery includes interactive CLI, VS Code, exec, app-server, and legacy/unknown sessions, but excludes internal sub-agent threads.
+
+Send `!goal resume` as a reply in the Slack thread connected to the Codex
+session. If Slack delivers `/goal resume` as message text, the bridge accepts
+that spelling too. The exclamation-mark command needs no Slack app changes.
+Resuming preserves the objective and usage history. Codex decides when to
+continue automatically. The bridge uses the app-server goal API without
+forwarding the command as a model prompt.
 
 ### Desktop browser attachment recovery
 

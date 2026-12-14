@@ -4,7 +4,7 @@ import { allowedDirectory, authorized, record } from './config.ts';
 import { Agent, AgentError } from './agent.ts';
 import { turnError } from './turn-error.ts';
 import { Interactions } from './interactions.ts';
-import { chunks, textMessage, type Message } from './messages.ts';
+import { chunks, parseGoalCommand, textMessage, type Message } from './messages.ts';
 import type { ServerRequest } from './rpc.ts';
 import { Store, type AgentDispatch, type Binding, type Incoming } from './store.ts';
 import { ThreadStatus } from './thread-status.ts';
@@ -178,10 +178,19 @@ export class Bridge {
       if (!this.enabled(binding) || !authorized(this.config, message.key.split(':')[0], message.user, binding.channel)) {
         this.store.mark(message.id, 'failed'); return;
       }
+      const text = message.text.trim();
+      const goal = !message.files?.length && parseGoalCommand(text);
       if (message.unsupported) {
         throw new AttachmentError('This attachment was received by an older bridge without file metadata. Resend the message with its attachments.');
-      } else if (!message.files?.length && message.text.trim() === '!help') {
-        this.say(binding.key, `Top-level messages start ${this.agent.name} sessions; thread replies continue or steer them. Commands: ${this.agent.capabilities.threadDiscovery ? '!threads lists saved conversations for this channel\'s project; !thread <UUID> connects one; ' : ''}!status, !stop, !browser repairs an idle desktop browser attachment, !help. Use !bind in an unbound channel to choose its directory.`);
+      } else if (goal) {
+        if (Object.keys(message.agentDispatch ?? {}).length || message.id.startsWith('schedule-followup:')) {
+          throw new ThreadCommandError('Goal commands require a direct Slack message.');
+        }
+        this.say(binding.key, binding.thread
+          ? await this.agent.goal(binding.thread, binding.cwd, goal)
+          : 'No session is connected to this Slack thread. Start or connect a session before using a goal command.');
+      } else if (!message.files?.length && text === '!help') {
+        this.say(binding.key, `Top-level messages start ${this.agent.name} sessions; thread replies continue or steer them. Commands: ${this.agent.capabilities.threadDiscovery ? '!threads lists saved conversations for this channel\'s project; !thread <UUID> connects one; ' : ''}!status, !stop, !goal shows Codex goal status, !goal resume reactivates a paused or blocked goal, !browser repairs an idle desktop browser attachment, !help. Use !bind in an unbound channel to choose its directory.`);
       } else if (!message.files?.length && message.text.trim() === '!threads') {
         await this.listThreads(binding);
       } else if (!message.files?.length && /^!thread(?:\s|$)/.test(message.text.trim())) {

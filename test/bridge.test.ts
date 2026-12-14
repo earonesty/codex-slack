@@ -353,6 +353,43 @@ test('idle stop and status commands never create a model session', async t => {
   assert.equal(store.get('T123:C123:1.1')!.thread, null);
 });
 
+test('Slack goal commands preserve the bound goal and resume it without prompting the model', async t => {
+  const rpc = new Rpc(process.execPath, [fake]);
+  const codex = new Codex(rpc);
+  const store = new Store(':memory:');
+  const outputs: string[] = [];
+  const bridge = new Bridge(config, store, codex, async (_, message) => { outputs.push(message.text); });
+  t.after(async () => { await bridge.stop(); store.close(); });
+  const event = { user: 'U123', channel: 'C123' };
+  bridge.ingest('T123', { ...event, ts: '1.1', text: '!goal resume' });
+  await until(() => outputs.some(text => text.startsWith('No session is connected')));
+  assert.equal(store.get('T123:C123:1.1')?.thread, null);
+
+  bridge.ingest('T123', { ...event, ts: '2.1', text: 'hello' });
+  await until(() => outputs.includes('Reply: hello'));
+  const threadId = store.get('T123:C123:2.1')!.thread!;
+  const goal = { threadId, objective: 'Keep the existing objective', status: 'blocked', tokensUsed: 200, tokenBudget: 500 };
+  await rpc.request('test/goal', { threadId, goal });
+  const reply = { ...event, thread_ts: '2.1' };
+  assert.equal(bridge.ingest('T123', { ...reply, user: 'U999', ts: '3.1', text: '!goal resume' }), false);
+  bridge.ingestSystem('T123', { ...reply, ts: '4.1', text: '!goal resume' }, { isolated: true });
+  await until(() => outputs.includes('Goal commands require a direct Slack message.'));
+  assert.deepEqual(await rpc.request('thread/goal/get', { threadId }), { goal });
+
+  bridge.ingest('T123', { ...reply, ts: '5.1', text: '!goal' });
+  bridge.ingest('T123', { ...reply, ts: '6.1', text: '/goal resume' });
+  await until(() => outputs.includes('Codex goal resumed. Status: active.'));
+  assert.ok(outputs.includes('Codex goal status: blocked.'));
+  assert.deepEqual(await rpc.request('thread/goal/get', { threadId }), { goal: { ...goal, status: 'active' } });
+  const read = record(record(await rpc.request('thread/read', { threadId })).thread);
+  assert.equal((read.turns as unknown[]).length, 1);
+
+  await rpc.request('test/goal', { threadId, goal: { ...goal, status: 'complete' } });
+  bridge.ingest('T123', { ...reply, ts: '7.1', text: '!goal resume' });
+  await until(() => outputs.some(text => text.startsWith('Codex goal status: complete.')));
+  assert.deepEqual(await rpc.request('thread/goal/get', { threadId }), { goal: { ...goal, status: 'complete' } });
+});
+
 test('drivers without discovery reject both thread discovery commands without native reads', async t => {
   const store = new Store(':memory:'); const outputs: string[] = [];
   const local = { ...config, agent: { driver: 'claude' as const, command: 'unused' } };

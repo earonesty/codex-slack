@@ -66,6 +66,16 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
   threads.set(thread.id, thread);
   if (method === 'thread/resume') thread.resumeParams = params;
   if (method === 'thread/resume' || method === 'thread/read') { send({ id, result: { thread } }); continue; }
+  if (method === 'test/goal') { thread.goal = params.goal; send({ id, result: {} }); continue; }
+  if (method === 'thread/goal/get') { send({ id, result: { goal: thread.goal ?? null } }); continue; }
+  if (method === 'thread/goal/set') {
+    if (!thread.goal || params.origin !== 'user' || params.status !== 'active'
+        || 'objective' in params || 'tokenBudget' in params) {
+      send({ id, error: { code: -32602, message: 'Expected user-authorized status-only update' } }); continue;
+    }
+    thread.goal = { ...thread.goal, status: params.status };
+    send({ id, result: { goal: thread.goal } }); continue;
+  }
   if (method === 'turn/start') {
     const text = params.input[0].text;
     const beforePolicy = text.split(/\n\n\[(?:Unattended browser policy|Scheduled execution:)/)[0];
