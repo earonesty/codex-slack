@@ -15,7 +15,7 @@ export function validateScheduledPermissions(raw: Record<string, unknown>): void
 export type GithubTriageSkipRule = Partial<Record<'author' | 'title' | 'repo' | 'label' | 'body', string>>;
 export type GithubConfig = { channel: string; owners: string[]; include: string[]; exclude: string[]; intervalSeconds: number; batchSize: number; codexHome?: string; skipTriage?: GithubTriageSkipRule[]; excludePullRequestAuthors?: string[] };
 export type Config = {
-  root: string;
+  root: string | string[];
   teamId: string;
   allowedUserIds: string[];
   channels: Record<string, Channel>;
@@ -44,9 +44,15 @@ export function parseConfig(value: unknown): Config {
     throw new Error('allowedUserIds must contain explicit Slack member IDs');
   }
   const channels: Record<string, Channel> = {};
-  if (raw.root !== undefined && (typeof raw.root !== 'string' || !raw.root.trim())) throw new Error('Invalid root');
-  const root = realpathSync(expandPath(raw.root as string ?? '~'));
-  if (!statSync(root).isDirectory()) throw new Error('root must be a directory');
+  const configuredRoot = raw.root === undefined ? '~' : raw.root;
+  const entries = Array.isArray(configuredRoot) ? configuredRoot : [configuredRoot];
+  if (!entries.length || entries.some(entry => typeof entry !== 'string' || !entry.trim())) throw new Error('Invalid root');
+  const roots = entries.map(entry => {
+    const resolved = realpathSync(expandPath(entry));
+    if (!statSync(resolved).isDirectory()) throw new Error('root must be a directory');
+    return resolved;
+  });
+  const root = Array.isArray(configuredRoot) ? roots : roots[0]!;
   for (const [id, value] of Object.entries(record(raw.channels))) {
     const cwd = record(value).cwd;
     if (!/^[CG][A-Z0-9]+$/.test(id) || typeof cwd !== 'string' || !cwd.trim()) throw new Error(`Invalid channel configuration: ${id}`);
@@ -121,11 +127,15 @@ export function parseConfig(value: unknown): Config {
   };
 }
 
-export function allowedDirectory(root: string, folder: string): string {
+export function allowedDirectory(root: string | string[], folder: string): string {
   const resolved = realpathSync(expandPath(folder));
   if (!statSync(resolved).isDirectory()) throw new Error('Directory does not exist.');
-  const relative = path.relative(root, resolved);
-  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) throw new Error('Directory must be inside the configured root.');
+  const roots = Array.isArray(root) ? root : [root];
+  const allowed = roots.some(directory => {
+    const relative = path.relative(directory, resolved);
+    return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+  });
+  if (!allowed) throw new Error('Directory must be inside the configured root.');
   return resolved;
 }
 

@@ -119,6 +119,15 @@ test('root allows itself and children, rejecting traversal, sibling prefixes and
     assert.throws(() => parseConfig({ ...config, channels: { C123: { cwd: path.join(root, 'child') }, C999: { cwd: path.join(root, 'alias') } } }), /one channel/);
     const token = store.ensureChannelSetup('T123', 'C123').token;
     assert.throws(() => onboarding.preview(token, 'T123', 'U123', dir), /configured root/);
+    const other = path.join(dir, 'root-other');
+    symlinkSync(other, path.join(root, 'other-alias'));
+    config.root = [root, other];
+    assert.equal(allowedDirectory(config.root, path.join(root, 'other-alias')), other);
+    assert.equal(parseConfig({ ...config, channels: { C123: { cwd: path.join(root, 'other-alias') } } }).channels.C123?.cwd, other);
+    assert.throws(() => allowedDirectory(config.root, path.join(root, 'escape')), /configured root/);
+    for (const invalid of [[], [root, ''], [root, 1]]) {
+      assert.throws(() => parseConfig({ ...config, root: invalid }), /Invalid root/);
+    }
   } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
 });
 
